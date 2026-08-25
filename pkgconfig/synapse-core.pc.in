@@ -1,0 +1,9 @@
+prefix=@PREFIX@
+libdir=@LIBDIR@
+includedir=@INCLUDEDIR@
+
+Name: synapse-core
+Description: Bounded C helpers for Synapse first-party applications
+Version: @VERSION@
+Libs: -L${libdir} -lsynapse-core
+Cflags: -I${includedir}
