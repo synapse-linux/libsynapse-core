@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 #ifndef LIBSYNAPSE_CORE_H
 #define LIBSYNAPSE_CORE_H
 
