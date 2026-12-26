@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: MIT
+[[section-building-block-view]]
+== Building Block View
+
+=== Level 1 — Repository & Library Overview
+
+`libsynapse-core` is intentionally flat: one public header, one C11
+implementation file organized into four functional helper groups, one
+`pkg-config` template + `Makefile`, and one dynamically linked unit test
+harness.
+
+.C4 Building Block View — Public header, src/core.c functional groups, build metadata, and test harness
+image::../../c4/images/02-containers.svg[C4 Building Block diagram showing include/synapse/core.h, Makefile and pkgconfig/synapse-core.pc.in, tests/test_core.c, the four functional groups inside src/core.c, and libc.so.6,width=760]
+
+[cols="2,4,2",options="header"]
+|===
+|Building Block |Responsibility |Interfaces / Artifacts
+
+|`include/synapse/core.h`
+|Defines the public C11 ABI contract: version macro `SYNAPSE_CORE_VERSION`
+(`"0.1.0-alpha.1"`), path ceiling `SYNAPSE_PATH_MAX` (`4096`), and all 10
+exported `synapse_*` function declarations.
+|C11 header installed to `$(INCLUDEDIR)/synapse/core.h`
+
+|`src/core.c`
+|Implements all 10 exported `synapse_*` symbols plus two `static` internal
+helpers (`xdg_home`, `ascii_contains`) using only C11 and POSIX.1-2008
+interfaces from `libc.so.6`.
+|`libsynapse-core.so.0.1.0` (SONAME `libsynapse-core.so.0`), `libsynapse-core.a`
+
+|`Makefile` & `pkgconfig/synapse-core.pc.in`
+|Compiles hardened PIC objects, links the versioned shared object and SONAME
+symlinks, archives the static library, renders `synapse-core.pc`, runs
+`test-core`, and stages installs via `DESTDIR`/`PREFIX`.
+|Targets: `all`, `clean`, `test`, `install`; output: `build/synapse-core.pc`
+
+|`tests/test_core.c`
+|Exercises text comparison, fuzzy scoring, boolean parsing, trimming, JSON
+escaping (via `open_memstream`), `synapse_mkdir_p`, `synapse_atomic_write`, and
+`synapse_read_file` against the freshly built `build/libsynapse-core.so.0`.
+|Executable: `build/test-core` (`-Wl,-rpath,'$ORIGIN'`)
+|===
+
+=== Level 2 — Functional Groups inside `src/core.c`
+
+[cols="2,3,4",options="header"]
+|===
+|Group |Exported Symbols |Implemented Behavior (`develop@386ae7c`)
+
+|File I/O & Durability
+|`synapse_read_file`, `synapse_mkdir_p`, `synapse_atomic_write`
+|Streaming bounded read up to `limit` bytes with trailing `'\0'`; recursive
+directory creation bounded by `SYNAPSE_PATH_MAX`; temp-file `mkstemp` +
+`fchmod` + full `write` loop + `fsync` + `rename` + best-effort parent dir
+`fsync`.
+
+|JSON String Serialization
+|`synapse_json_string`
+|Writes `"..."` to a `FILE *` stream, substituting `""` for `NULL`, escaping
+`"`, `\`, `\b`, `\f`, `\n`, `\r`, `\t`, and formatting bytes `< 0x20` as
+`\u%04x`.
+
+|XDG Path Resolution
+|`synapse_xdg_config_home`, `synapse_xdg_state_home`
+|Delegates to internal `xdg_home()`. Returns `XDG_CONFIG_HOME` /
+`XDG_STATE_HOME` directly when set and starting with `'/'`; otherwise formats
+`$HOME/.config` or `$HOME/.local/state` into caller-provided `buffer`, failing
+with `ENOENT` or `ENAMETOOLONG`.
+
+|Text & Value Helpers
+|`synapse_ascii_casecmp`, `synapse_fuzzy_score`, `synapse_trim`, `synapse_parse_bool`
+|Case-insensitive byte comparison via `tolower()`; two-tier fuzzy scorer
+(prefix/substring `500..1500` via internal `ascii_contains()`, else subsequence
+with gap penalty); in-place `isspace()` trim; boolean predicate accepting
+`"true"`, `"1"`, and `"yes"` (case-insensitive).
+|===

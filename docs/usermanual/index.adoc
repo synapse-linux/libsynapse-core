@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: MIT
+= libsynapse-core — Developer & Integration Manual
+:doctype: article
+:toc: left
+:toclevels: 3
+:icons: font
+:sectlinks:
+
+This manual guides C11/C17 developers and packagers through building, staging,
+integrating, and verifying `libsynapse-core` (`libsynapse-core.so.0`,
+`pkg-config synapse-core`). For system architecture, C4 views, ADRs, and known
+technical debt, see link:../arc42/arc42-template.adoc[Architecture Documentation (arc42)].
+
+== Prerequisites
+
+* ISO C11 compiler (`gcc` or `clang`) and `ar`
+* Linux / POSIX.1-2008 C library (`libc.so.6`)
+* GNU `make` and `pkg-config`
+* Optional verification tools: `readelf` (`binutils`), `nm`
+
+== Building and Installing
+
+=== Build and Run the Unit Tests
+
+[source,sh]
+----
+make clean all test
+----
+
+Expected output:
+
+[source,text]
+----
+libsynapse-core tests: PASS
+----
+
+NOTE: `libsynapse-core` is a headless C11 library with no graphical interface.
+TODO: capture screenshot of make test and ELF ISA verification terminal output
+
+=== Stage into `DESTDIR` (Packaging or Multi-Repo Development)
+
+Install into a staging directory without touching host `/usr`:
+
+[source,sh]
+----
+make DESTDIR=build/stage PREFIX=/usr install
+----
+
+Installed layout under `build/stage/usr`:
+
+* `lib/libsynapse-core.so.0.1.0` (`0755`)
+* `lib/libsynapse-core.so.0` -> `libsynapse-core.so.0.1.0`
+* `lib/libsynapse-core.so` -> `libsynapse-core.so.0`
+* `lib/libsynapse-core.a` (`0644`)
+* `include/synapse/core.h` (`0644`)
+* `lib/pkgconfig/synapse-core.pc` (`0644`)
+
+=== Overriding Build Variables
+
+`Makefile` defines `CC`, `AR`, `PREFIX`, `LIBDIR`, `INCLUDEDIR`,
+`PKGCONFIGDIR`, `BUILD_DIR`, `CPPFLAGS`, `CFLAGS`, and `LDFLAGS` using `?=`:
+
+[source,sh]
+----
+# Example: build with Clang and a custom prefix
+make clean all test CC=clang PREFIX=/usr/local
+----
+
+== Consuming via `pkg-config`
+
+=== Installed System Library
+
+[source,sh]
+----
+cc -std=c11 -Wall -Wextra -Wpedantic app.c \
+  $(pkg-config --cflags --libs synapse-core) -o app
+----
+
+=== Uninstalled Staging Root (`CORE_ROOT` / `DESTDIR`)
+
+When developing a first-party Synapse application against a local staged build:
+
+[source,sh]
+----
+CORE_ROOT="$(pwd)/build/stage"
+make DESTDIR="$CORE_ROOT" PREFIX=/usr install
+
+cc -std=c11 app.c \
+  $(PKG_CONFIG_PATH="$CORE_ROOT/usr/lib/pkgconfig" \
+    pkg-config --define-variable=prefix="$CORE_ROOT/usr" --cflags --libs synapse-core) \
+  -Wl,-rpath,"$CORE_ROOT/usr/lib" -o app
+----
+
+== Public C11 API Reference & Examples
+
+Include the single public header:
+
+[source,c]
+----
+#include <synapse/core.h>
+----
+
+Constants defined in link:../../include/synapse/core.h[include/synapse/core.h]:
+
+* `SYNAPSE_CORE_VERSION` (`"0.1.0-alpha.1"`)
+* `SYNAPSE_PATH_MAX` (`4096`)
+
+=== File I/O & Durability
+
+* `int synapse_mkdir_p(const char *path, unsigned mode)` — creates missing
+  directory components up to `SYNAPSE_PATH_MAX - 1` bytes. Returns `0` on
+  success or `-1` with `errno` set (`ENAMETOOLONG`, or `mkdir(2)` error).
+* `int synapse_atomic_write(const char *path, const void *data, size_t size, unsigned mode)`
+  — creates the parent directory (mode `0700` if missing), writes `size` bytes
+  to a same-directory `.tmp-<pid>-XXXXXX` file, applies `mode` via `fchmod()`,
+  syncs with `fsync()`, atomically replaces `path` via `rename()`, and
+  best-effort syncs the parent directory. Requires `path` to include a non-root
+  `'/'` separator (`EINVAL` otherwise).
+* `char *synapse_read_file(const char *path, size_t limit, size_t *size_out)` —
+  reads up to `limit` bytes without relying on `st_size` (works with regular
+  files and zero-size `procfs`/`sysfs` files), appends a trailing `'\0'`,
+  stores the byte count in `*size_out` (if non-NULL), and returns a
+  heap-allocated buffer owned by the caller (`free()`). Returns `NULL` with
+  `errno` set on open, allocation (`ENOMEM`), or `ferror()` (`errno` or `EIO`).
+
+[source,c]
+----
+#include <synapse/core.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int persist_and_reload(const char *state_dir) {
+    char target[SYNAPSE_PATH_MAX];
+    int n = snprintf(target, sizeof(target), "%s/config.txt", state_dir);
+    if (n < 0 || (size_t)n >= sizeof(target)) return -1;
+
+    static const char body[] = "enabled=true\n";
+    if (synapse_atomic_write(target, body, sizeof(body) - 1, 0600) != 0) {
+        perror("synapse_atomic_write");
+        return -1;
+    }
+
+    size_t loaded_len = 0;
+    char *loaded = synapse_read_file(target, 4096, &loaded_len);
+    if (!loaded) {
+        perror("synapse_read_file");
+        return -1;
+    }
+
+    printf("Read %zu bytes: %s", loaded_len, loaded);
+    free(loaded);
+    return 0;
+}
+----
+
+=== JSON String Serialization
+
+* `void synapse_json_string(FILE *out, const char *value)` — writes a quoted,
+  JSON-escaped string to `out`. Treats `NULL` as `""`, escapes `"`, `\`, `\b`,
+  `\f`, `\n`, `\r`, `\t`, and encodes control bytes `< 0x20` as `\u00xx`.
+  Inspect `ferror(out)` if write-error detection is required.
+
+[source,c]
+----
+#include <synapse/core.h>
+#include <stdio.h>
+
+int emit_record(FILE *out, const char *label) {
+    fputs("{\"label\":", out);
+    synapse_json_string(out, label);
+    fputs("}\n", out);
+    return ferror(out) ? -1 : 0;
+}
+----
+
+=== XDG Base Directory Resolution
+
+* `const char *synapse_xdg_config_home(char *buffer, size_t size)` — returns
+  `XDG_CONFIG_HOME` if set and starting with `'/'`, otherwise formats
+  `$HOME/.config` into `buffer`.
+* `const char *synapse_xdg_state_home(char *buffer, size_t size)` — returns
+  `XDG_STATE_HOME` if set and starting with `'/'`, otherwise formats
+  `$HOME/.local/state` into `buffer`.
+
+Both return `NULL` with `errno = ENOENT` if `HOME` is unset/relative, or
+`errno = ENAMETOOLONG` if `buffer` is too small.
+
+[source,c]
+----
+#include <synapse/core.h>
+#include <stdio.h>
+
+void print_xdg_dirs(void) {
+    char cfg_buf[SYNAPSE_PATH_MAX];
+    char state_buf[SYNAPSE_PATH_MAX];
+    const char *cfg = synapse_xdg_config_home(cfg_buf, sizeof(cfg_buf));
+    const char *state = synapse_xdg_state_home(state_buf, sizeof(state_buf));
+    if (cfg) printf("config: %s\n", cfg);
+    if (state) printf("state:  %s\n", state);
+}
+----
+
+=== Text Matching, Trimming, and Boolean Parsing
+
+* `int synapse_ascii_casecmp(const char *left, const char *right)` —
+  case-insensitive comparison returning `< 0`, `0`, or `> 0`.
+* `int synapse_fuzzy_score(const char *query, const char *text)` — returns `1`
+  for empty/`NULL` `query`, `0` for `NULL` `text` or non-match, `500..1500` for
+  case-insensitive substring/prefix matches (`+500` bonus at offset `0`), and
+  a positive subsequence score with contiguous match bonuses and gap penalties
+  otherwise.
+* `char *synapse_trim(char *text)` — trims leading and trailing whitespace in
+  place, NUL-terminates the trimmed slice, and returns a pointer into `text`.
+* `int synapse_parse_bool(const char *text)` — returns `1` for `"true"`, `"1"`,
+  or `"yes"` (case-insensitive); returns `0` otherwise (including `NULL`).
+
+[source,c]
+----
+#include <synapse/core.h>
+#include <stdio.h>
+
+void parse_example(void) {
+    char raw[] = "  YES \n";
+    char *clean = synapse_trim(raw);
+    int enabled = synapse_parse_bool(clean);
+    int score = synapse_fuzzy_score("sf", "Synapse Files");
+    printf("clean=%s enabled=%d cmp=%d score=%d\n",
+           clean, enabled, synapse_ascii_casecmp(clean, "yes"), score);
+}
+----
+
+== Verification & Qualification Checks
+
+=== Standard Unit Test Suite
+
+[source,sh]
+----
+make clean all test
+----
+
+=== ELF Hardening, Dependency, Symbol, and ISA Checks
+
+After `make all`, verify the built shared object matches the engineering
+contract in link:../../AGENTS.md[AGENTS.md]:
+
+[source,sh]
+----
+LC_ALL=C readelf -d build/libsynapse-core.so.0.1.0 | grep -E 'NEEDED|SONAME|BIND_NOW|FLAGS'
+LC_ALL=C readelf -l build/libsynapse-core.so.0.1.0 | grep -E 'GNU_RELRO|GNU_STACK'
+LC_ALL=C readelf -n build/libsynapse-core.so.0.1.0 | grep -E 'x86 ISA used'
+LC_ALL=C nm -D --defined-only build/libsynapse-core.so.0.1.0
+----
+
+Expected findings:
+
+* `NEEDED`: `[libc.so.6]` only
+* `SONAME`: `[libsynapse-core.so.0]`
+* `BIND_NOW` + `GNU_RELRO` + non-executable `GNU_STACK`
+* `x86 ISA used: x86-64-baseline`
+* Exactly 10 exported `synapse_*` symbols
+
+=== Sanitizer & Static Analyzer Runs (Manual Flag Overrides)
+
+`Makefile` allows overriding `CPPFLAGS`/`CFLAGS`/`LDFLAGS` for AddressSanitizer,
+UndefinedBehaviorSanitizer, and GCC `-fanalyzer` checks:
+
+[source,sh]
+----
+# ASan + UBSan
+make clean test \
+  CPPFLAGS="" \
+  CFLAGS="-O1 -g -std=c11 -Wall -Wextra -Wpedantic -Werror -fPIC -fsanitize=address,undefined -fno-omit-frame-pointer" \
+  LDFLAGS="-fsanitize=address,undefined"
+
+# GCC static analyzer
+make clean all \
+  CFLAGS="-O2 -g -std=c11 -Wall -Wextra -Wpedantic -Werror -fstack-protector-strong -fPIC -march=x86-64 -mtune=generic -fanalyzer"
+----
+
+== Troubleshooting
+
+[cols="2,4",options="header"]
+|===
+|Symptom |Cause & Resolution
+
+|`synapse_atomic_write` returns `-1` with `errno == EINVAL`
+|`path` does not contain a non-root parent directory separator (`/`). Pass a
+qualified path such as `./state.txt` or a full directory path.
+
+|`synapse_xdg_config_home` or `synapse_xdg_state_home` returns `NULL` with `ENOENT`
+|Neither `XDG_*_HOME` (absolute) nor `HOME` (absolute) is set in the process
+environment. Relative values are intentionally ignored per XDG rules.
+
+|`synapse_xdg_*` returns `NULL` with `ENAMETOOLONG`
+|Caller's fallback `buffer` is too small for `$HOME/.config` or
+`$HOME/.local/state`. Allocate at least `SYNAPSE_PATH_MAX` bytes.
+
+|`pkg-config synapse-core` fails during local staged builds
+|Set `PKG_CONFIG_PATH="<stage>/usr/lib/pkgconfig"` and pass
+`--define-variable=prefix="<stage>/usr"` when consuming a `DESTDIR` tree.
+
+|Compilation fails on AArch64 host with unknown `-march=x86-64`
+|Default `CFLAGS` target x86-64 baseline. Override `CFLAGS` explicitly for
+non-x86_64 toolchains (tracked in arc42 §11).
+|===

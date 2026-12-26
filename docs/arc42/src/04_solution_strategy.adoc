@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MIT
+[[section-solution-strategy]]
+== Solution Strategy
+
+The architecture achieves the quality goals from
+<<section-introduction-and-goals>> through four concise design strategies, each
+backed by an Architecture Decision Record in <<section-design-decisions>>:
+
+[cols="2,3,2",options="header"]
+|===
+|Quality Goal (§1) |Architectural Approach |Supporting ADR
+
+|Memory & I/O Safety
+|Enforce caller-supplied read caps (`limit`) in `synapse_read_file` with
+geometric growth (`min(4096, limit)` doubling to `limit`) and guaranteed NUL
+termination; implement `synapse_atomic_write` as same-directory `mkstemp` +
+`fchmod` + `EINTR`-safe write loop + `fsync` + `rename` with `errno`-preserving
+cleanup on failure.
+|link:../../adr/0002-bounded-streaming-file-reads-and-atomic-temp-rename-writes.md[ADR-0002]
+
+|Minimal Footprint & ABI Stability
+|Keep the entire implementation in a single C11 translation unit (`src/core.c`)
+with `libc.so.6` as the sole `DT_NEEDED` dependency; expose only 10 `synapse_*`
+functions in `include/synapse/core.h` under SONAME `libsynapse-core.so.0` and
+discoverable via `pkg-config synapse-core`.
+|link:../../adr/0001-libc-only-c11-shared-core-and-so-0-abi.md[ADR-0001]
+
+|Binary Hardening & Baseline Portability
+|Encode `-std=c11 -Wall -Wextra -Wpedantic -Werror -fstack-protector-strong
+-fPIC -march=x86-64 -mtune=generic`, `-D_FORTIFY_SOURCE=3`, and
+`-Wl,-z,relro,-z,now` as `Makefile` defaults (`?=`) so standard builds are
+hardened and baseline-portable while still allowing sanitizer or cross-arch
+flag overrides.
+|link:../../adr/0001-libc-only-c11-shared-core-and-so-0-abi.md[ADR-0001]
+
+|Predictable Build & Integration Hygiene
+|Maintain a strict helper-only boundary (zero shell/network/GUI/policy code),
+verify the actual shared object in-tree via `build/test-core` with
+`-Wl,-rpath,'$ORIGIN'`, and keep distribution packaging separate in
+`synapse-pkgbuilds/libsynapse-core` consuming immutable tags.
+|link:../../adr/0003-pure-helper-boundary-and-separate-packaging-ownership.md[ADR-0003]
+|===

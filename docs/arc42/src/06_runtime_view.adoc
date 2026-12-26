@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: MIT
+[[section-runtime-view]]
+== Runtime View
+
+`libsynapse-core` is a stateless, synchronous in-process C library with no
+background threads, global mutable state, or daemon lifecycle. Its two
+architecturally significant runtime scenarios are bounded file ingestion and
+crash-safe atomic persistence.
+
+.Runtime View — Bounded streaming read (synapse_read_file) and crash-safe atomic write (synapse_atomic_write)
+image::../../c4/images/03-runtime.svg[Runtime diagram detailing the five-step bounded streaming read path in synapse_read_file and the five-step atomic write and failure-cleanup path in synapse_atomic_write,width=760]
+
+=== Scenario A — Bounded Streaming File Read (`synapse_read_file`)
+
+1. Caller invokes `synapse_read_file(path, limit, size_out)`.
+2. The function opens `path` with `fopen(path, "rb")`. If opening fails, it
+   returns `NULL` with `errno` set by `fopen`.
+3. It allocates an initial heap buffer of `min(4096, limit) + 1` bytes. On
+   allocation failure it closes the file, sets `errno = ENOMEM`, and returns
+   `NULL`.
+4. While `used < limit`, the loop doubles capacity when full (clamped to
+   `limit`) via `realloc()` and reads chunks via `fread()`. Because no `stat()`
+   size check gates the loop, zero-size virtual files (`procfs`/`sysfs`) are
+   read normally up to EOF or `limit`.
+5. On `ferror(file)`, the function captures `errno` (defaulting to `EIO` if
+   zero), frees the buffer, closes the stream, restores `errno`, and returns
+   `NULL`.
+6. On completion, it appends `data[used] = '\0'`, closes the stream, writes
+   `*size_out = used` when `size_out != NULL`, and transfers buffer ownership
+   to the caller (`free()`).
+
+NOTE: On `develop@386ae7c`, `synapse_read_file` caps reads at `limit` without
+reporting truncation separately, and opens paths with standard `fopen()` rather
+than `O_NONBLOCK` + `fstat()` special-file rejection. Both hardening gaps are
+tracked in <<section-risks-and-technical-debt>>.
+
+=== Scenario B — Crash-Safe Atomic Write (`synapse_atomic_write`)
+
+1. Caller invokes `synapse_atomic_write(path, data, size, mode)`.
+2. The function locates the last `'/'` via `strrchr(path, '/')`. Paths lacking
+   a slash or targeting the root directory (`slash == path`) fail immediately
+   with `errno = EINVAL`. Parent paths `>= SYNAPSE_PATH_MAX` fail with
+   `ENAMETOOLONG`.
+3. It ensures the parent directory exists via `synapse_mkdir_p(directory, 0700)`.
+4. It formats a PID-scoped template `"%s/.tmp-%ld-XXXXXX"` inside the same
+   parent directory, creates an exclusive file with `mkstemp()`, and sets the
+   requested permissions via `fchmod(fd, (mode_t)mode)`.
+5. It writes all `size` bytes in a loop retrying on `EINTR` and handling short
+   writes, then flushes data and metadata to storage with `fsync(fd)` followed
+   by `close(fd)`.
+6. It atomically replaces `path` with `rename(temporary, path)` (same
+   filesystem/directory invariant) and performs a best-effort `fsync()` on the
+   parent directory opened with `O_RDONLY | O_DIRECTORY | O_CLOEXEC`.
+7. If `fchmod`, `write`, `fsync`, `close`, or `rename` fails, the `fail` /
+   `fail_unlink` labels preserve the triggering `errno`, close any open file
+   descriptor, unlink the temporary sibling file, restore `errno`, and return
+   `-1`, leaving any pre-existing target file intact.

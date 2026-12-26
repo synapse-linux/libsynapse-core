@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: MIT
+[[section-crosscutting-concepts]]
+== Crosscutting Concepts
+
+=== Memory Ownership & NUL-Preserving Byte Buffers
+
+* **`synapse_read_file` transfers heap ownership:** it always allocates
+  `capacity + 1` bytes and sets `data[used] = '\0'`. Because exact byte length
+  is written to `*size_out`, callers can safely process both C strings and
+  binary payloads containing embedded NUL bytes; callers must release the
+  returned pointer with `free()`.
+* **Caller-owned output buffers for XDG lookups:** `synapse_xdg_config_home`
+  and `synapse_xdg_state_home` never allocate heap memory. They return either
+  a direct pointer into the process environment (when `XDG_*` is set and
+  absolute) or the caller-supplied `buffer` populated with `$HOME/...`.
+* **In-place mutation only where explicit:** `synapse_trim` mutates and
+  NUL-terminates the caller's writable string in place; all other string
+  functions accept `const char *`.
+
+=== Bounded Inputs & Error Propagation (`errno`)
+
+* Every function accepting filesystem paths or file content bounds work via
+  `SYNAPSE_PATH_MAX` (`4096`) or an explicit caller `limit`.
+* System-interacting functions (`synapse_read_file`, `synapse_mkdir_p`,
+  `synapse_atomic_write`, `synapse_xdg_*`) follow POSIX conventions: returning
+  `NULL` or `-1` on failure and setting or preserving `errno` (`EINVAL`,
+  `ENOMEM`, `ENOENT`, `ENAMETOOLONG`, `EIO`, or the underlying syscall error).
+* In `synapse_atomic_write`, cleanup syscalls (`close`, `unlink`) run inside
+  scoped `saved = errno` blocks so cleanup never masks the root failure.
+* `synapse_json_string` accepts `NULL` safely (emitting `""`) and returns `void`;
+  callers requiring strict I/O verification must inspect `ferror(out)`.
+
+=== Locale-Neutral Data Contracts & ASCII Helpers
+
+* Machine-facing JSON output (`synapse_json_string`) emits deterministic ASCII
+  escape sequences regardless of user locale.
+* `synapse_xdg_*` validates leading `'/'` strictly as a byte check per the XDG
+  Base Directory Specification.
+* **Known implementation caveat (`develop@386ae7c`):** `synapse_ascii_casecmp`,
+  `synapse_fuzzy_score`, `ascii_contains`, and `synapse_trim` currently call
+  `<ctype.h>` `tolower()` and `isspace()` on `unsigned char` values. Under the
+  default `"C"` / `"POSIX"` locale this is deterministic ASCII, but under a
+  non-C `LC_CTYPE` locale behavior depends on libc locale tables (tracked as
+  technical debt in <<section-risks-and-technical-debt>>).
+
+=== Testability & Fault-Injection Strategy
+
+* **Implemented (`make test`):** `tests/test_core.c` compiles to
+  `build/test-core` linked dynamically against `build/libsynapse-core.so.0`
+  using `-Wl,-rpath,'$ORIGIN'`. It verifies happy-path behavior across text
+  helpers, JSON escaping (`open_memstream`), `synapse_mkdir_p`,
+  `synapse_atomic_write`, and `synapse_read_file`.
+* **Contract / planned isolation:** `AGENTS.md` requires ASan/UBSan and static
+  analyzer qualification gates. Error-path verification for `fread()`, `write()`,
+  `fsync()`, and `rename()` failures is suited to separate static/object-linked
+  fault-injection binaries using GNU ld symbol wrapping (e.g., `-Wl,--wrap=fread`)
+  so fault hooks never pollute the production shared object; wiring those
+  dedicated test targets into `Makefile` is tracked in
+  <<section-risks-and-technical-debt>>.
+
+=== Binary Hardening & ELF ISA Verification
+
+* Default `Makefile` flags enforce C11 strictness (`-Wall -Wextra -Wpedantic
+  -Werror`), stack protection (`-fstack-protector-strong`), fortified libc
+  wrappers (`-D_FORTIFY_SOURCE=3`), PIC (`-fPIC`), baseline x86-64 code
+  generation (`-march=x86-64 -mtune=generic`), and Full RELRO
+  (`-Wl,-z,relro,-z,now`).
+* Release qualification verifies the built shared object using `readelf -d`
+  (`DT_NEEDED: [libc.so.6]`, `DT_SONAME: [libsynapse-core.so.0]`, `BIND_NOW`),
+  `readelf -l` (`GNU_RELRO`, non-executable `GNU_STACK`), `readelf -n`
+  (`x86 ISA used: x86-64-baseline`), and `nm -D --defined-only` (exact 10
+  `synapse_*` symbols).

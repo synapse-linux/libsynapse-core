@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MIT
+[[section-design-decisions]]
+== Architecture Decisions
+
+Each architectural decision is recorded in a single source file under
+`docs/adr/`. Decision rationales and trade-offs are not duplicated across
+chapters.
+
+[cols="1,5,2,2",options="header"]
+|===
+|ADR |Title |Status |Date / Supersedes
+
+|link:../../adr/0001-libc-only-c11-shared-core-and-so-0-abi.md[0001]
+|Libc-Only C11 Shared Core and `libsynapse-core.so.0` ABI
+|Accepted
+|2026-08-29
+
+|link:../../adr/0002-bounded-streaming-file-reads-and-atomic-temp-rename-writes.md[0002]
+|Bounded Streaming File Reads and Crash-Safe Atomic Writes
+|Accepted
+|2026-08-29
+
+|link:../../adr/0003-pure-helper-boundary-and-separate-packaging-ownership.md[0003]
+|Pure Helper Boundary and Separate Packaging Ownership
+|Accepted
+|2026-08-29
+|===

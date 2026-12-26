@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="540" viewBox="0 0 1020 540" role="img" aria-label="C4 Container &amp; Component View — libsynapse-core">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-size: 12px; fill: #475569; }
+    .box-title { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .box-sub { font-size: 10.5px; fill: #e2e8f0; }
+    .group-label { font-size: 11px; font-weight: 700; fill: #334155; letter-spacing: 0.4px; }
+    .edge-label { font-size: 10px; fill: #334155; }
+  </style>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1020" height="540" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="28" y="34" class="title">C4 Building Block View — libsynapse-core</text>
+  <text x="28" y="54" class="subtitle">Public ABI header, functional groups in src/core.c, build/pkg-config metadata, and test harness (arc42 §5).</text>
+
+  <!-- System Boundary -->
+  <rect x="28" y="76" width="964" height="352" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="46" y="98" class="group-label">LIBSYNAPSE-CORE REPOSITORY BOUNDARY</text>
+
+  <!-- Top Row: Public Header, Build/pkg-config, Test Harness -->
+  <rect x="52" y="116" width="276" height="84" rx="8" fill="#1d4ed8" filter="url(#shadow)"/>
+  <text x="190" y="142" text-anchor="middle" class="box-title">Public ABI Header</text>
+  <text x="190" y="159" text-anchor="middle" class="box-sub">include/synapse/core.h</text>
+  <text x="190" y="173" text-anchor="middle" class="box-sub">SYNAPSE_CORE_VERSION · SYNAPSE_PATH_MAX</text>
+  <text x="190" y="187" text-anchor="middle" class="box-sub">10 exported synapse_* declarations</text>
+
+  <rect x="372" y="116" width="276" height="84" rx="8" fill="#0369a1" filter="url(#shadow)"/>
+  <text x="510" y="142" text-anchor="middle" class="box-title">Build &amp; pkg-config Contract</text>
+  <text x="510" y="159" text-anchor="middle" class="box-sub">Makefile · pkgconfig/synapse-core.pc.in</text>
+  <text x="510" y="173" text-anchor="middle" class="box-sub">Builds .so.0.1.0 + symlinks + .a + .pc</text>
+  <text x="510" y="187" text-anchor="middle" class="box-sub">FORTIFY_SOURCE=3 · RELRO · x86-64</text>
+
+  <rect x="692" y="116" width="276" height="84" rx="8" fill="#0f766e" filter="url(#shadow)"/>
+  <text x="830" y="142" text-anchor="middle" class="box-title">Unit Test Harness</text>
+  <text x="830" y="159" text-anchor="middle" class="box-sub">tests/test_core.c -&gt; build/test-core</text>
+  <text x="830" y="173" text-anchor="middle" class="box-sub">Dynamic link (-lsynapse-core, $ORIGIN)</text>
+  <text x="830" y="187" text-anchor="middle" class="box-sub">Verifies JSON, I/O, trim, bool, fuzzy</text>
+
+  <!-- Core Implementation Sub-boundary -->
+  <rect x="52" y="236" width="916" height="172" rx="8" fill="#eff6ff" stroke="#1f6fb2" stroke-width="1.4"/>
+  <text x="70" y="258" class="group-label">CORE LIBRARY IMPLEMENTATION — src/core.c (C11 / _POSIX_C_SOURCE 200809L)</text>
+
+  <!-- 4 Component boxes inside src/core.c -->
+  <rect x="70" y="274" width="208" height="114" rx="8" fill="#0f4c81" filter="url(#shadow)"/>
+  <text x="174" y="299" text-anchor="middle" class="box-title">File I/O &amp; Durability</text>
+  <text x="174" y="317" text-anchor="middle" class="box-sub">synapse_read_file()</text>
+  <text x="174" y="332" text-anchor="middle" class="box-sub">synapse_mkdir_p()</text>
+  <text x="174" y="347" text-anchor="middle" class="box-sub">synapse_atomic_write()</text>
+  <text x="174" y="369" text-anchor="middle" class="box-sub">Capped reads · mkstemp+rename</text>
+
+  <rect x="294" y="274" width="208" height="114" rx="8" fill="#0f4c81" filter="url(#shadow)"/>
+  <text x="398" y="299" text-anchor="middle" class="box-title">JSON Serialization</text>
+  <text x="398" y="317" text-anchor="middle" class="box-sub">synapse_json_string()</text>
+  <text x="398" y="338" text-anchor="middle" class="box-sub">Escapes &quot;, \, \b\f\n\r\t</text>
+  <text x="398" y="353" text-anchor="middle" class="box-sub">and control bytes &lt; 0x20</text>
+  <text x="398" y="369" text-anchor="middle" class="box-sub">Streams directly to FILE*</text>
+
+  <rect x="518" y="274" width="208" height="114" rx="8" fill="#0f4c81" filter="url(#shadow)"/>
+  <text x="622" y="299" text-anchor="middle" class="box-title">XDG Path Resolution</text>
+  <text x="622" y="317" text-anchor="middle" class="box-sub">synapse_xdg_config_home()</text>
+  <text x="622" y="332" text-anchor="middle" class="box-sub">synapse_xdg_state_home()</text>
+  <text x="622" y="353" text-anchor="middle" class="box-sub">Static helper: xdg_home()</text>
+  <text x="622" y="369" text-anchor="middle" class="box-sub">Absolute path guard + HOME</text>
+
+  <rect x="742" y="274" width="208" height="114" rx="8" fill="#0f4c81" filter="url(#shadow)"/>
+  <text x="846" y="299" text-anchor="middle" class="box-title">Text &amp; Value Helpers</text>
+  <text x="846" y="317" text-anchor="middle" class="box-sub">synapse_ascii_casecmp()</text>
+  <text x="846" y="332" text-anchor="middle" class="box-sub">synapse_fuzzy_score()</text>
+  <text x="846" y="347" text-anchor="middle" class="box-sub">synapse_trim()</text>
+  <text x="846" y="362" text-anchor="middle" class="box-sub">synapse_parse_bool()</text>
+
+  <!-- External runtime dependency -->
+  <rect x="330" y="450" width="360" height="58" rx="8" fill="#475569" filter="url(#shadow)"/>
+  <text x="510" y="474" text-anchor="middle" class="box-title">System C Library (libc.so.6)</text>
+  <text x="510" y="492" text-anchor="middle" class="box-sub">Sole ELF DT_NEEDED dependency (C11 + POSIX.1-2008 syscalls)</text>
+
+  <!-- Arrows -->
+  <line x1="190" y1="200" x2="190" y2="234" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="198" y="209" width="76" height="15" rx="3" fill="#f8fafc"/>
+  <text x="236" y="220" text-anchor="middle" class="edge-label">implemented by</text>
+
+  <line x1="510" y1="200" x2="510" y2="234" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="518" y="209" width="74" height="15" rx="3" fill="#f8fafc"/>
+  <text x="555" y="220" text-anchor="middle" class="edge-label">compiles PIC</text>
+
+  <line x1="830" y1="200" x2="830" y2="234" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="838" y="209" width="76" height="15" rx="3" fill="#f8fafc"/>
+  <text x="876" y="220" text-anchor="middle" class="edge-label">links .so.0</text>
+
+  <line x1="510" y1="408" x2="510" y2="448" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="520" y="420" width="110" height="15" rx="3" fill="#ffffff"/>
+  <text x="575" y="431" text-anchor="middle" class="edge-label">DT_NEEDED libc.so.6</text>
+
+  <text x="28" y="526" class="subtitle">Static internal helpers (xdg_home, ascii_contains) have internal linkage and are not exported in the dynamic symbol table.</text>
+</svg>

@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: MIT
+[[section-risks-and-technical-debt]]
+== Risks and Technical Debt
+
+The table below distinguishes active architectural risks and known technical
+debt present on `develop@386ae7c` from already-implemented behavior.
+
+[cols="1,2,1,1,1,3,2",options="header"]
+|===
+|# |Item |Type |Impact |Priority |Mitigation |Reference
+
+|1
+|Unreleased MIT relicense delta on `develop` vs `main` tag `v0.1.0-alpha.1`
+|Risk
+|Medium
+|High
+|`develop` (`386ae7c`) relicensed first-party files to MIT while `VERSION` in
+`Makefile` and `SYNAPSE_CORE_VERSION` in `include/synapse/core.h` remain
+`"0.1.0-alpha.1"`. Cut an explicit annotated release tag (e.g., `v0.1.0-alpha.2`
+or `v0.1.0`) before updating `synapse-pkgbuilds/libsynapse-core`.
+|link:../../../CHANGELOG.md[CHANGELOG.md], link:../../../Makefile[Makefile]
+
+|2
+|`synapse_read_file` lacks `O_NONBLOCK` special-file rejection and truncation signaling
+|Debt
+|High
+|High
+|On `386ae7c`, `synapse_read_file` opens with `fopen(path, "rb")` and stops at
+`limit` without rejecting FIFOs/device nodes (`O_NONBLOCK` + `fstat` regular
+file check) or failing on overflow (e.g., `EFBIG`). Harden `synapse_read_file`
+in a dedicated feature branch with ABI/behavior review and regression tests.
+|link:../../../src/core.c[src/core.c], link:../../adr/0002-bounded-streaming-file-reads-and-atomic-temp-rename-writes.md[ADR-0002]
+
+|3
+|`LC_CTYPE` sensitivity in `synapse_ascii_casecmp`, `synapse_fuzzy_score`, and `synapse_trim`
+|Debt
+|Medium
+|Medium
+|All three helpers call `<ctype.h>` `tolower()` or `isspace()`, whose behavior
+varies under non-C locales (e.g., Turkish `i`/`I` casing). Replace with pure
+7-bit ASCII helpers (`'A'..'Z'` -> `'a'..'z'`, explicit ASCII whitespace set)
+so behavior is strictly locale-neutral.
+|link:../../../src/core.c[src/core.c]
+
+|4
+|No dedicated `Makefile` targets for fault-injection, ASan/UBSan, `-fanalyzer`, or ELF ISA checks
+|Debt
+|Medium
+|Medium
+|`make test` runs only `build/test-core` happy paths (57 lines) and does not
+exercise `synapse_xdg_*`, error paths (`--wrap=fread`/`write`/`rename`),
+sanitizers, or automated `readelf` checks. Add non-intrusive verification
+targets (e.g., `check-sanitizers`, `check-analyzer`, `check-elf`, and a
+separate wrapped-I/O test binary) in `Makefile`.
+|link:../../../Makefile[Makefile], link:../../../tests/test_core.c[tests/test_core.c], link:../../../AGENTS.md[AGENTS.md]
+
+|5
+|Hardcoded x86-64 ISA flags block seamless AArch64 builds
+|Risk
+|Medium
+|Medium
+|Default `CFLAGS` pin `-march=x86-64 -mtune=generic`. While overridable via
+`CFLAGS=...`, supporting AArch64 consumers cleanly requires architecture-aware
+default flags and an AArch64 ELF verification check.
+|link:../../../Makefile[Makefile], link:../../adr/0001-libc-only-c11-shared-core-and-so-0-abi.md[ADR-0001]
+
+|6
+|`libsynapse-core.so.0` ABI stability and default symbol visibility
+|Risk
+|High
+|Medium
+|Any signature or behavioral break in the 10 exported symbols affects every
+linked Synapse binary. Enforce ABI review on all header changes, consider
+`-fvisibility=hidden` with explicit export macros if more translation units are
+added, and bump `SOVERSION` on breaking changes.
+|link:../../../include/synapse/core.h[core.h], link:../../../AGENTS.md[AGENTS.md]
+
+|7
+|`synapse_mkdir_p` `EEXIST` non-directory edge case & `void` JSON stream errors
+|Debt
+|Low
+|Low
+|`synapse_mkdir_p` treats `EEXIST` on the final path as success even if the
+path is a regular file; callers of `synapse_json_string` must inspect
+`ferror(out)` because the signature returns `void`. Document both contracts
+explicitly and tighten `synapse_mkdir_p` with `stat`/`S_ISDIR` verification.
+|link:../../../src/core.c[src/core.c]
+|===

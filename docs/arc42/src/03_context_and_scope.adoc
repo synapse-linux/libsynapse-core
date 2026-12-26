@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: MIT
+[[section-system-scope-and-context]]
+== System Scope and Context
+
+=== Business Context
+
+`libsynapse-core` sits at the bottom of the Synapse first-party native stack.
+It isolates small, high-reuse POSIX/C11 primitives so Synapse CLIs, brokers,
+and backends do not duplicate file-handling, JSON escaping, XDG lookup, or
+text-matching logic.
+
+.C4 System Context — libsynapse-core consumers, toolchain, kernel, and environment boundaries
+image::../../c4/images/01-system-context.svg[C4 System Context diagram for libsynapse-core showing Synapse application developers, first-party Synapse C11/C17 applications, build and packaging toolchain, Linux kernel POSIX VFS, and process environment,width=760]
+
+=== Technical Context
+
+[cols="2,2,2,2",options="header"]
+|===
+|External Partner |Input to `libsynapse-core` |Output from `libsynapse-core` |Protocol / Interface
+
+|First-Party Synapse C11/C17 Consumers
+|Function calls with bounded byte limits, paths, strings, and `FILE *` handles
+|Heap buffers (`synapse_read_file`), status codes + `errno`, scores, JSON bytes
+|C11 ABI (`<synapse/core.h>`, SONAME `libsynapse-core.so.0`)
+
+|Build & Packaging Toolchain (`cc`, `ar`, `pkg-config`, `synapse-pkgbuilds`)
+|Make variables (`CC`, `CFLAGS`, `LDFLAGS`, `PREFIX`, `DESTDIR`)
+|`libsynapse-core.so.0.1.0` (+ symlinks), `libsynapse-core.a`, `synapse-core.pc`
+|GNU Make targets & `pkg-config synapse-core`
+
+|Linux Kernel & POSIX VFS
+|File contents (regular files and virtual `procfs`/`sysfs` files), syscall return codes & `errno`
+|`fopen`/`fread`, `mkdir`, `mkstemp`, `fchmod`, `write`, `fsync`, `rename`, `unlink`, `open(..., O_DIRECTORY \| O_CLOEXEC)`
+|POSIX.1-2008 syscalls via `libc.so.6`
+
+|Process Environment & Caller `stdio`
+|`XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `HOME` environment variables; open `FILE *` streams
+|Validated XDG directory paths; RFC-escaped JSON string literals
+|C11 `getenv()` and `stdio` (`fputc`, `fputs`, `fprintf`)
+|===

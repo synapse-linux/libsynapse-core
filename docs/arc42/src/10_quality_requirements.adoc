@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: MIT
+[[section-quality-scenarios]]
+== Quality Requirements
+
+=== Quality Tree
+
+Grounded in ISO/IEC 25010, the quality tree prioritizes reliability, security
+hardening, portability, and maintainability for a foundational C11 library:
+
+[source,text]
+----
+libsynapse-core Quality (ISO/IEC 25010)
+├── Reliability
+│   ├── Fault Tolerance & Crash Safety (atomic write cleanup, errno preservation)
+│   └── Resource Boundedness (capped file reads, SYNAPSE_PATH_MAX path limits)
+├── Security
+│   ├── Minimal Attack Surface (libc.so.6 only; zero shell/network/GUI code)
+│   └── Binary Hardening (FORTIFY_SOURCE=3, stack protector, Full RELRO, NX stack)
+├── Portability
+│   ├── Baseline ISA Compatibility (x86-64-baseline ELF note)
+│   └── Relocatable Staging (DESTDIR / PREFIX / pkg-config synapse-core)
+└── Maintainability
+    ├── ABI Discipline (10 synapse_* symbols under SONAME libsynapse-core.so.0)
+    └── Verification Coverage (strict -Werror, dynamic test-core, sanitizer/analyzer gates)
+----
+
+=== Quality Scenarios
+
+[cols="2,3,3,2",options="header"]
+|===
+|Category |Stimulus & Environment |Expected Response |Measure
+
+|Reliability (Bounded Read)
+|A consumer calls `synapse_read_file(path, limit, &size)` on a regular file or
+zero-size virtual file (`procfs`/`sysfs`).
+|Buffer grows geometrically from `min(4096, limit)` without reading `st_size`,
+caps total read bytes at `limit`, and NUL-terminates `data[used]`.
+|Allocation never exceeds `limit + 1` bytes; `make test` passes
+`synapse_read_file` round-trip check (`build/test-core`).
+
+|Reliability (Atomic Persistence)
+|A consumer calls `synapse_atomic_write(path, data, size, mode)` and an
+intermediate `fchmod`, `write`, `fsync`, `close`, or `rename` call fails.
+|Helper saves `errno`, closes the open descriptor, unlinks the sibling
+`.tmp-<pid>-XXXXXX` file, restores `errno`, and leaves the pre-existing target
+file intact.
+|0 orphaned temp files on error path; triggering `errno` preserved; verified
+by code audit on `src/core.c` (automated fault-injection target tracked in §11).
+
+|Security (Minimal Dependencies & Hardening)
+|`make clean all` compiles `src/core.c` with default `Makefile` flags on Linux
+x86-64.
+|Linker produces `build/libsynapse-core.so.0.1.0` with no third-party
+libraries, Full RELRO, and baseline x86-64 instructions.
+|`readelf -d` reports only `NEEDED: [libc.so.6]`, `SONAME: [libsynapse-core.so.0]`,
+and `BIND_NOW`; `readelf -l` shows `GNU_RELRO`; `readelf -n` reports
+`x86 ISA used: x86-64-baseline`.
+
+|Maintainability (ABI & Warning Hygiene)
+|A contributor modifies `src/core.c` or `include/synapse/core.h` and runs
+`make clean all test`.
+|Compiler rejects any C11 pedantic warning; dynamic symbol table remains
+restricted to the documented `synapse_*` API.
+|0 warnings under `-std=c11 -Wall -Wextra -Wpedantic -Werror`;
+`nm -D --defined-only` lists exactly 10 `synapse_*` symbols; `build/test-core`
+prints `libsynapse-core tests: PASS` and exits `0`.
+
+|Portability (Staged Integration)
+|A downstream packager or developer runs `make DESTDIR=<stage> PREFIX=/usr install`.
+|Headers, versioned `.so.0.1.0` + symlinks, `.a`, and `synapse-core.pc` install
+into the staging tree without writing to host `/usr`.
+|All 6 installed paths present under `<stage>/usr`; `pkg-config --cflags --libs`
+resolves `-lsynapse-core` cleanly.
+|===

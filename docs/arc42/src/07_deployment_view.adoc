@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT
+[[section-deployment-view]]
+== Deployment View
+
+`libsynapse-core` deploys as a versioned ELF shared object (`libsynapse-core.so.0`),
+a matching static archive (`libsynapse-core.a`), a single public header, and a
+`pkg-config` descriptor. Packaging is decoupled from this repository and hosted
+in `synapse-pkgbuilds/libsynapse-core`.
+
+.Deployment View — Build workspace, DESTDIR packaging staging, and target Linux runtime
+image::../../c4/images/04-deployment.svg[Deployment diagram showing three stages: local build workspace artifacts, DESTDIR packaging staging tree for synapse-pkgbuilds, and target Linux x86-64 host runtime layout,width=760]
+
+=== Installed Artifact Layout
+
+[cols="3,2,3",options="header"]
+|===
+|Installed Path |Mode |Role
+
+|`$(DESTDIR)$(LIBDIR)/libsynapse-core.so.0.1.0`
+|`0755`
+|Versioned ELF shared library (`DT_SONAME=libsynapse-core.so.0`,
+`DT_NEEDED=libc.so.6`, `x86-64-baseline`, Full RELRO + `BIND_NOW`).
+
+|`$(DESTDIR)$(LIBDIR)/libsynapse-core.so.0`
+|symlink
+|Runtime SONAME link targeting `libsynapse-core.so.0.1.0`.
+
+|`$(DESTDIR)$(LIBDIR)/libsynapse-core.so`
+|symlink
+|Link-time `-lsynapse-core` link targeting `libsynapse-core.so.0`.
+
+|`$(DESTDIR)$(LIBDIR)/libsynapse-core.a`
+|`0644`
+|Static archive of PIC `core.o` for callers that explicitly link statically.
+
+|`$(DESTDIR)$(INCLUDEDIR)/synapse/core.h`
+|`0644`
+|Public C11 API header.
+
+|`$(DESTDIR)$(PKGCONFIGDIR)/synapse-core.pc`
+|`0644`
+|`pkg-config` metadata generated from `pkgconfig/synapse-core.pc.in` with
+substituted `PREFIX`, `LIBDIR`, `INCLUDEDIR`, and `VERSION`.
+|===
+
+=== Staged Consumption (`DESTDIR` / `CORE_ROOT` Pattern)
+
+During local multi-repository development or CI before system-wide package
+installation, downstream Synapse builds can stage `libsynapse-core` into a
+workspace-local root (commonly passed as `CORE_ROOT` or `DESTDIR` in consumer
+build scripts):
+
+[source,sh]
+----
+make clean all test
+make DESTDIR="$CORE_ROOT" PREFIX=/usr install
+PKG_CONFIG_PATH="$CORE_ROOT/usr/lib/pkgconfig" \
+  pkg-config --define-variable=prefix="$CORE_ROOT/usr" --cflags --libs synapse-core
+----
+
+Production Linux images instead install the packaged artifact produced by
+`synapse-pkgbuilds/libsynapse-core` from an immutable annotated tag into `/usr`.

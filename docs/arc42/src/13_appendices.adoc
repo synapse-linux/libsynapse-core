@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: MIT
+[[section-appendices]]
+== Appendices
+
+Supporting reference artifacts outside the 12 core arc42 chapters are indexed
+below. The Developer & Integration Manual is linked directly from
+link:../../../README.md[README.md] alongside this architecture documentation
+(secondary cross-reference: link:../../usermanual/index.adoc[Developer & Integration Manual]).
+
+[cols="1,3,5",options="header"]
+|===
+|Appendix |Document / Artifact |Purpose
+
+|Appendix A
+|link:../../../CHANGELOG.md[CHANGELOG.md]
+|Release history (`0.1.0-alpha.1` initial extraction and `Unreleased` MIT
+relicensing on `develop`).
+
+|Appendix B
+|link:../../../AGENTS.md[AGENTS.md]
+|Repository engineering contract: scope boundaries, ABI governance, required
+compiler/hardening/sanitizer/analyzer gates, and separate packaging ownership.
+
+|Appendix C
+|link:../../../include/synapse/core.h[include/synapse/core.h]
+|Authoritative public C11 ABI header (`SYNAPSE_CORE_VERSION`,
+`SYNAPSE_PATH_MAX`, and all 10 `synapse_*` function signatures).
+
+|Appendix D
+|link:../../../pkgconfig/synapse-core.pc.in[pkgconfig/synapse-core.pc.in]
+|Template for generating `synapse-core.pc` (`PREFIX`, `LIBDIR`, `INCLUDEDIR`,
+and `VERSION` substitutions).
+
+|Appendix E
+|link:../../../tests/test_core.c[tests/test_core.c]
+|Unit test suite exercising text/fuzzy/bool/trim helpers, JSON escaping via
+`open_memstream`, `synapse_mkdir_p`, `synapse_atomic_write`, and
+`synapse_read_file` against `build/libsynapse-core.so.0`.
+
+|Appendix F
+|link:../../../Makefile[Makefile]
+|Build, test, and `DESTDIR`/`PREFIX` installation recipe defining compiler
+flags, hardening options, `ABI_VERSION`, and `SOVERSION`.
+
+|Appendix G
+|link:../../c4/workspace.dsl[docs/c4/workspace.dsl]
+|Editable Structurizr DSL source model corresponding to the four static SVG
+diagrams embedded in §3, §5, §6, and §7.
+|===
