@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="512" viewBox="0 0 980 512" role="img" aria-label="C4 System Context — libsynapse-core">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-size: 12px; fill: #475569; }
+    .box-title { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .box-sub { font-size: 10.5px; fill: #e2e8f0; }
+    .edge-label { font-size: 10px; fill: #334155; }
+  </style>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="980" height="512" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="28" y="34" class="title">C4 System Context — libsynapse-core</text>
+  <text x="28" y="54" class="subtitle">Consumers, build/packaging toolchain, POSIX kernel boundary, and process environment (arc42 §3).</text>
+
+  <!-- Actor: Developer -->
+  <rect x="370" y="84" width="240" height="74" rx="8" fill="#0f4c81" filter="url(#shadow)"/>
+  <text x="490" y="110" text-anchor="middle" class="box-title">Synapse Application Developer</text>
+  <text x="490" y="127" text-anchor="middle" class="box-sub">Includes &lt;synapse/core.h&gt; and</text>
+  <text x="490" y="141" text-anchor="middle" class="box-sub">links via pkg-config synapse-core</text>
+
+  <!-- Left: First-Party Consumers -->
+  <rect x="36" y="216" width="236" height="86" rx="8" fill="#64748b" filter="url(#shadow)"/>
+  <text x="154" y="242" text-anchor="middle" class="box-title">First-Party Synapse Apps</text>
+  <text x="154" y="259" text-anchor="middle" class="box-sub">External C11/C17 CLIs, services,</text>
+  <text x="154" y="273" text-anchor="middle" class="box-sub">and authoritative backends</text>
+  <text x="154" y="287" text-anchor="middle" class="box-sub">(no vendored core.c copies)</text>
+
+  <!-- Center: libsynapse-core -->
+  <rect x="360" y="204" width="260" height="110" rx="8" fill="#1f6fb2" filter="url(#shadow)"/>
+  <text x="490" y="230" text-anchor="middle" class="box-title">libsynapse-core</text>
+  <text x="490" y="247" text-anchor="middle" class="box-sub">[Software System — C11 Library]</text>
+  <text x="490" y="262" text-anchor="middle" class="box-sub">10 bounded synapse_* helpers</text>
+  <text x="490" y="276" text-anchor="middle" class="box-sub">SONAME: libsynapse-core.so.0</text>
+  <text x="490" y="290" text-anchor="middle" class="box-sub">Sole runtime dep: libc.so.6</text>
+
+  <!-- Right: Build & Packaging Toolchain -->
+  <rect x="708" y="216" width="236" height="86" rx="8" fill="#64748b" filter="url(#shadow)"/>
+  <text x="826" y="242" text-anchor="middle" class="box-title">Build &amp; Packaging Toolchain</text>
+  <text x="826" y="259" text-anchor="middle" class="box-sub">cc, ar, GNU Make, pkg-config</text>
+  <text x="826" y="273" text-anchor="middle" class="box-sub">synapse-pkgbuilds/libsynapse-core</text>
+  <text x="826" y="287" text-anchor="middle" class="box-sub">(consumes immutable release tags)</text>
+
+  <!-- Bottom Left: POSIX / Linux Kernel & Filesystem -->
+  <rect x="164" y="382" width="280" height="84" rx="8" fill="#475569" filter="url(#shadow)"/>
+  <text x="304" y="408" text-anchor="middle" class="box-title">Linux Kernel &amp; POSIX VFS</text>
+  <text x="304" y="425" text-anchor="middle" class="box-sub">Regular files &amp; procfs/sysfs reads,</text>
+  <text x="304" y="439" text-anchor="middle" class="box-sub">mkdir, mkstemp, fchmod, write,</text>
+  <text x="304" y="453" text-anchor="middle" class="box-sub">fsync, atomic rename, unlink</text>
+
+  <!-- Bottom Right: Process Environment & stdio -->
+  <rect x="536" y="382" width="280" height="84" rx="8" fill="#475569" filter="url(#shadow)"/>
+  <text x="676" y="408" text-anchor="middle" class="box-title">Process Environment &amp; stdio</text>
+  <text x="676" y="425" text-anchor="middle" class="box-sub">XDG_CONFIG_HOME, XDG_STATE_HOME,</text>
+  <text x="676" y="439" text-anchor="middle" class="box-sub">HOME environment variables and</text>
+  <text x="676" y="453" text-anchor="middle" class="box-sub">caller-owned FILE* streams</text>
+
+  <!-- Edges -->
+  <line x1="490" y1="158" x2="490" y2="202" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="498" y="172" width="120" height="16" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="558" y="183" text-anchor="middle" class="edge-label">core.h / make test</text>
+
+  <line x1="272" y1="259" x2="358" y2="259" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="276" y="238" width="78" height="16" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="315" y="249" text-anchor="middle" class="edge-label">C11 so.0 ABI</text>
+
+  <line x1="708" y1="259" x2="622" y2="259" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="626" y="238" width="78" height="16" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="665" y="249" text-anchor="middle" class="edge-label">Make / .pc</text>
+
+  <line x1="430" y1="314" x2="338" y2="380" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="292" y="338" width="128" height="16" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="356" y="349" text-anchor="middle" class="edge-label">POSIX.1-2008 syscalls</text>
+
+  <line x1="550" y1="314" x2="642" y2="380" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="562" y="338" width="120" height="16" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="622" y="349" text-anchor="middle" class="edge-label">getenv / FILE* stdio</text>
+
+  <text x="28" y="492" class="subtitle">Status: Implemented v0.1.0-alpha.1 + MIT relicense (develop@386ae7c). No shell execution, network I/O, GUI, or daemon state.</text>
+</svg>

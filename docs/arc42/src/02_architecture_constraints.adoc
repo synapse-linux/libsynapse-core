@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MIT
+[[section-architecture-constraints]]
+== Architecture Constraints
+
+=== Technical Constraints
+
+[cols="2,4",options="header"]
+|===
+|Constraint |Background & Verification Source
+
+|ISO C11 & POSIX.1-2008
+|`src/core.c` compiles with `-std=c11` and `#define _POSIX_C_SOURCE 200809L`
+(`Makefile`, `src/core.c`).
+
+|Libc-Only Runtime Dependency
+|No third-party libraries may be linked. Verified via `readelf -d` showing
+`NEEDED: [libc.so.6]` as the sole shared dependency.
+
+|Baseline x86-64 ISA Target
+|Default `CFLAGS` enforce `-march=x86-64 -mtune=generic`, producing ELF note
+`x86 ISA used: x86-64-baseline` so binaries run on all x86-64 CPUs.
+
+|Mandatory Binary Hardening
+|Default flags apply `-D_FORTIFY_SOURCE=3`, `-fstack-protector-strong`, `-fPIC`
+(PIE-compatible shared/static objects), and `-Wl,-z,relro,-z,now` (Full RELRO +
+`BIND_NOW`).
+
+|Strict Compiler Diagnostics
+|Builds must compile cleanly under `-Wall -Wextra -Wpedantic -Werror` across
+GCC and Clang; `AGENTS.md` additionally mandates ASan/UBSan and static analyzer
+qualification gates.
+
+|Helper-Only Scope
+|`AGENTS.md` forbids shell evaluation, network acquisition, GUI code, or
+application policy inside `libsynapse-core`.
+
+|Path Bound (`SYNAPSE_PATH_MAX`)
+|Internal stack path buffers in `synapse_mkdir_p` and `synapse_atomic_write`
+are bounded to `SYNAPSE_PATH_MAX` (`4096` bytes).
+|===
+
+=== Organizational & Supply-Chain Constraints
+
+[cols="2,4",options="header"]
+|===
+|Constraint |Background & Reference
+
+|MIT Licensing
+|First-party source, build scripts, and documentation are licensed under the
+MIT License (`LICENSE`) with `SPDX-License-Identifier: MIT` headers.
+
+|Separate Packaging Repository
+|Production `PKGBUILD` recipes live in `synapse-pkgbuilds/libsynapse-core`; no
+`PKGBUILD` may be added to this repository (`AGENTS.md`).
+
+|Immutable Release Tags & Git Flow
+|Source work uses Git Flow (`feature/*` off `develop`; `main` tracks accepted
+releases). OS composition consumes immutable annotated tags with signed
+checksums/receipts (`AGENTS.md`).
+
+|No Vendoring by Consumers
+|Downstream Synapse repositories must link via `pkg-config synapse-core` and
+must not copy `src/core.c` into their trees (`README.md`).
+
+|Reproducible & Relocatable Staging
+|Installation must honor `DESTDIR`, `PREFIX`, `LIBDIR`, `INCLUDEDIR`, and
+`PKGCONFIGDIR` without embedding host-specific paths in `synapse-core.pc`.
+|===

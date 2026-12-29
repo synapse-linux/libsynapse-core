@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT
+[[section-glossary]]
+== Glossary
+
+[cols="2,5",options="header"]
+|===
+|Term |Definition
+
+|ABI (`libsynapse-core.so.0`)
+|Application Binary Interface exposed by the compiled shared object. Captured
+by the ELF `DT_SONAME` (`libsynapse-core.so.0`) and the 10 exported `synapse_*`
+symbols declared in `include/synapse/core.h`.
+
+|Atomic Write
+|Crash-safe file replacement implemented in `synapse_atomic_write`: writing the
+full payload to a same-directory temporary file created by `mkstemp()`, syncing
+with `fsync()`, and publishing via POSIX `rename()`.
+
+|Baseline x86-64 (`x86-64-baseline`)
+|The original x86-64 microarchitecture level (x86-64-v1) emitted by
+`-march=x86-64 -mtune=generic` and recorded in the ELF `.note.gnu.property`
+section as `x86 ISA used: x86-64-baseline`.
+
+|`CORE_ROOT` / `DESTDIR`
+|Staging root directory passed to `make DESTDIR=... PREFIX=/usr install` so
+packagers or multi-repo consumer builds can install and query `synapse-core.pc`
+without modifying the host filesystem.
+
+|Full RELRO (`BIND_NOW`)
+|ELF hardening enabled by `-Wl,-z,relro,-z,now` that resolves all dynamic
+relocations at startup and marks the Global Offset Table read-only before
+control transfers to the application.
+
+|`pkg-config` (`synapse-core`)
+|Standard build-time metadata tool reading `synapse-core.pc` to supply
+`-I${includedir}` and `-L${libdir} -lsynapse-core` flags to downstream C/C++
+builds.
+
+|`procfs` / `sysfs`
+|Linux kernel virtual filesystems (`/proc`, `/sys`) whose pseudo-files often
+report `st_size == 0` via `stat(2)` and therefore must be read via streaming
+`read()`/`fread()` loops rather than pre-sized by `st_size`.
+
+|SONAME (`SOVERSION`)
+|Shared-object compatibility identifier embedded in `DT_SONAME`
+(`libsynapse-core.so.0`). Bumped whenever an incompatible ABI change is
+introduced.
+
+|`SYNAPSE_PATH_MAX`
+|Public compile-time path buffer ceiling (`4096` bytes) defined in
+`include/synapse/core.h` and enforced by `synapse_mkdir_p` and
+`synapse_atomic_write`.
+
+|XDG Base Directory
+|Freedesktop specification defining user-specific configuration
+(`XDG_CONFIG_HOME`, default `$HOME/.config`) and state (`XDG_STATE_HOME`,
+default `$HOME/.local/state`) directories resolved by `synapse_xdg_*`.
+|===

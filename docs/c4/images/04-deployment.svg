@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1010" height="502" viewBox="0 0 1010 502" role="img" aria-label="Deployment View — Build, DESTDIR Staging, and Target Runtime Layout">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-size: 12px; fill: #475569; }
+    .box-title { font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .box-sub { font-size: 10.5px; fill: #e2e8f0; }
+    .box-dark-title { font-size: 13px; font-weight: 700; fill: #0f172a; }
+    .box-dark-sub { font-size: 10.5px; fill: #334155; }
+    .lane { font-size: 12px; font-weight: 700; fill: #0f172a; }
+  </style>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1010" height="502" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="28" y="34" class="title">Deployment View — Build, Staging &amp; Runtime Artifacts</text>
+  <text x="28" y="54" class="subtitle">Artifact lifecycle from repository build through DESTDIR packaging to Linux target installation (arc42 §7).</text>
+
+  <!-- Lane 1: Build Workspace -->
+  <rect x="28" y="82" width="294" height="318" rx="10" fill="#f8fafc" stroke="#1f6fb2" stroke-width="1.8"/>
+  <text x="44" y="106" class="lane">1. Build Workspace (make all test)</text>
+  <text x="44" y="122" class="subtitle">C11 + PIC + x86-64-baseline</text>
+
+  <rect x="44" y="140" width="262" height="68" rx="8" fill="#1f6fb2" filter="url(#shadow)"/>
+  <text x="175" y="164" text-anchor="middle" class="box-title">Shared &amp; Static Libraries</text>
+  <text x="175" y="181" text-anchor="middle" class="box-sub">build/libsynapse-core.so.0.1.0</text>
+  <text x="175" y="195" text-anchor="middle" class="box-sub">symlinks .so.0 / .so + .a archive</text>
+
+  <rect x="44" y="222" width="262" height="68" rx="8" fill="#0369a1" filter="url(#shadow)"/>
+  <text x="175" y="246" text-anchor="middle" class="box-title">Rendered pkg-config File</text>
+  <text x="175" y="263" text-anchor="middle" class="box-sub">build/synapse-core.pc</text>
+  <text x="175" y="277" text-anchor="middle" class="box-sub">Substitutes PREFIX/LIBDIR/VERSION</text>
+
+  <rect x="44" y="304" width="262" height="68" rx="8" fill="#0f766e" filter="url(#shadow)"/>
+  <text x="175" y="328" text-anchor="middle" class="box-title">Local Verification Binary</text>
+  <text x="175" y="345" text-anchor="middle" class="box-sub">build/test-core (-Wl,-rpath,$ORIGIN)</text>
+  <text x="175" y="359" text-anchor="middle" class="box-sub">Not installed by make install</text>
+
+  <!-- Lane 2: DESTDIR Staging / Packaging -->
+  <rect x="358" y="82" width="294" height="318" rx="10" fill="#f8fafc" stroke="#0369a1" stroke-width="1.8"/>
+  <text x="374" y="106" class="lane">2. Packaging Staging (DESTDIR)</text>
+  <text x="374" y="122" class="subtitle">synapse-pkgbuilds/libsynapse-core</text>
+
+  <rect x="374" y="140" width="262" height="68" rx="8" fill="#0369a1" filter="url(#shadow)"/>
+  <text x="505" y="164" text-anchor="middle" class="box-title">$(DESTDIR)$(LIBDIR)/</text>
+  <text x="505" y="181" text-anchor="middle" class="box-sub">libsynapse-core.so.0.1.0 (0755)</text>
+  <text x="505" y="195" text-anchor="middle" class="box-sub">.so.0 -&gt; .so.0.1.0 · .so -&gt; .so.0 · .a</text>
+
+  <rect x="374" y="222" width="262" height="68" rx="8" fill="#0369a1" filter="url(#shadow)"/>
+  <text x="505" y="246" text-anchor="middle" class="box-title">$(DESTDIR)$(INCLUDEDIR)/</text>
+  <text x="505" y="263" text-anchor="middle" class="box-sub">synapse/core.h (0644)</text>
+  <text x="505" y="277" text-anchor="middle" class="box-sub">Public C11 API declarations</text>
+
+  <rect x="374" y="304" width="262" height="68" rx="8" fill="#0369a1" filter="url(#shadow)"/>
+  <text x="505" y="328" text-anchor="middle" class="box-title">$(DESTDIR)$(PKGCONFIGDIR)/</text>
+  <text x="505" y="345" text-anchor="middle" class="box-sub">synapse-core.pc (0644)</text>
+  <text x="505" y="359" text-anchor="middle" class="box-sub">Also usable for staged CORE_ROOT builds</text>
+
+  <!-- Lane 3: Target Linux Runtime -->
+  <rect x="688" y="82" width="294" height="318" rx="10" fill="#f8fafc" stroke="#0f766e" stroke-width="1.8"/>
+  <text x="704" y="106" class="lane">3. Target Linux Host (/usr)</text>
+  <text x="704" y="122" class="subtitle">Synapse OS / Arch-compatible sysroot</text>
+
+  <rect x="704" y="140" width="262" height="68" rx="8" fill="#0f766e" filter="url(#shadow)"/>
+  <text x="835" y="164" text-anchor="middle" class="box-title">Runtime Shared Object</text>
+  <text x="835" y="181" text-anchor="middle" class="box-sub">/usr/lib/libsynapse-core.so.0</text>
+  <text x="835" y="195" text-anchor="middle" class="box-sub">Loaded by dynamic linker (ld.so)</text>
+
+  <rect x="704" y="222" width="262" height="68" rx="8" fill="#1f6fb2" filter="url(#shadow)"/>
+  <text x="835" y="246" text-anchor="middle" class="box-title">First-Party Consumers</text>
+  <text x="835" y="263" text-anchor="middle" class="box-sub">Link via pkg-config synapse-core</text>
+  <text x="835" y="277" text-anchor="middle" class="box-sub">Resolve DT_NEEDED libsynapse-core.so.0</text>
+
+  <rect x="704" y="304" width="262" height="68" rx="8" fill="#475569" filter="url(#shadow)"/>
+  <text x="835" y="328" text-anchor="middle" class="box-title">Host Runtime Dependency</text>
+  <text x="835" y="345" text-anchor="middle" class="box-sub">/usr/lib/libc.so.6 only</text>
+  <text x="835" y="359" text-anchor="middle" class="box-sub">Zero third-party shared libraries</text>
+
+  <!-- Lane Connectors -->
+  <line x1="322" y1="240" x2="356" y2="240" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="652" y1="240" x2="686" y2="240" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Bottom Banner -->
+  <rect x="28" y="422" width="954" height="58" rx="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.2"/>
+  <text x="46" y="446" class="box-dark-title">ABI, Hardening &amp; Release Supply-Chain Invariants</text>
+  <text x="46" y="465" class="box-dark-sub">Verified ELF properties: DT_SONAME=libsynapse-core.so.0, DT_NEEDED=[libc.so.6], GNU_RELRO + BIND_NOW, x86 ISA used=x86-64-baseline. Releases require immutable annotated tags.</text>
+</svg>

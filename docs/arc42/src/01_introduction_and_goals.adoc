@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: MIT
+[[section-introduction-and-goals]]
+== Introduction and Goals
+
+=== Requirements Overview
+
+`libsynapse-core` is the shared C11 support library for Synapse first-party
+applications. Extracted from Synapse OS incubation at `v0.1.0-alpha.1` and
+relicensed under the MIT License on `develop` (`386ae7c`), it provides a small,
+reviewed set of 10 `synapse_*` functions behind the `libsynapse-core.so.0` ABI
+and `pkg-config synapse-core` discovery contract:
+
+* **Bounded file ingestion and durable persistence:** capped file reads
+  (`synapse_read_file`), recursive directory creation (`synapse_mkdir_p`), and
+  crash-safe atomic file replacement (`synapse_atomic_write`).
+* **Machine-contract JSON string emission:** RFC-escaped string output to any
+  `FILE *` stream (`synapse_json_string`).
+* **User directory resolution:** XDG Base Directory lookup with absolute-path
+  validation (`synapse_xdg_config_home`, `synapse_xdg_state_home`).
+* **Deterministic text and value helpers:** case-insensitive comparison
+  (`synapse_ascii_casecmp`), prefix/substring/subsequence fuzzy scoring
+  (`synapse_fuzzy_score`), in-place whitespace trimming (`synapse_trim`), and
+  boolean text parsing (`synapse_parse_bool`).
+
+First-party applications must consume `libsynapse-core` through
+`pkg-config synapse-core` rather than vendoring `src/core.c`. Shell execution,
+networking, GUI code, and application policy are permanently out of scope.
+
+=== Quality Goals
+
+[cols="1,2,4",options="header"]
+|===
+|Priority |Quality Goal |Measurable Target
+
+|1
+|Memory & I/O Safety
+|Every file read is bounded by a caller-supplied byte limit (`limit + 1` max
+allocation); every atomic write cleans up temporary files and preserves `errno`
+on error; compilation passes with `-Wall -Wextra -Wpedantic -Werror`,
+`-D_FORTIFY_SOURCE=3`, and `-fstack-protector-strong`.
+
+|2
+|Minimal Footprint & ABI Stability
+|Sole dynamic runtime dependency is `libc.so.6` (`DT_NEEDED`); exported dynamic
+symbol table contains only the 10 documented `synapse_*` symbols under SONAME
+`libsynapse-core.so.0`; breaking ABI changes require an explicit `SOVERSION`
+bump.
+
+|3
+|Binary Hardening & Baseline Portability
+|Shared object emits ELF GNU property `x86 ISA used: x86-64-baseline`, full
+RELRO (`GNU_RELRO` + `BIND_NOW`), non-executable stack (`GNU_STACK` `RW`), and
+position-independent code (`-fPIC`).
+
+|4
+|Predictable Build & Integration Hygiene
+|`make clean all test` succeeds in an unprivileged workspace against the built
+`libsynapse-core.so.0`; `make DESTDIR=... PREFIX=/usr install` stages a complete
+relocatable layout with a valid `synapse-core.pc` file.
+|===
+
+=== Stakeholders
+
+[cols="2,2,4",options="header"]
+|===
+|Role |Contact / Owner |Expectations
+
+|First-Party Synapse Application Developers
+|Synapse C11/C17 application maintainers
+|Stable `synapse_*` ABI (`libsynapse-core.so.0`), clear memory-ownership and
+`errno` semantics, and drop-in `pkg-config synapse-core` integration.
+
+|Synapse OS & Package Maintainers
+|`synapse-pkgbuilds/libsynapse-core` maintainers
+|Immutable annotated release tags, `DESTDIR`/`PREFIX`-clean installation,
+minimal `libc.so.6`-only runtime dependency, and verified `x86-64-baseline`
+hardened binaries.
+
+|Security & Quality Reviewers
+|Synapse core reviewers
+|Small auditable C11 codebase (~260 lines in `src/core.c`), strict compiler
+warnings as errors, no shell/network surface, and honest documentation of
+implemented vs pending hardening items.
+|===
