@@ -9,9 +9,17 @@ BUILD_DIR ?= build
 VERSION := 0.1.0-alpha.1
 ABI_VERSION := 0.1.0
 SOVERSION := 0
+TARGET_MACHINE := $(shell $(CC) -dumpmachine 2>/dev/null)
+ifneq ($(filter aarch64%,$(TARGET_MACHINE)),)
+ARCH_CFLAGS := -march=armv8-a -mtune=generic -mbranch-protection=standard
+ARCH_LDFLAGS := -Wl,-z,max-page-size=65536
+else
+ARCH_CFLAGS := -march=x86-64 -mtune=generic
+ARCH_LDFLAGS :=
+endif
 CPPFLAGS ?= -D_FORTIFY_SOURCE=3
-CFLAGS ?= -O2 -g -std=c11 -Wall -Wextra -Wpedantic -Werror -fstack-protector-strong -fPIC -march=x86-64 -mtune=generic
-LDFLAGS ?= -Wl,-z,relro,-z,now
+CFLAGS ?= -O2 -g -std=c11 -Wall -Wextra -Wpedantic -Werror -fstack-protector-strong -fPIC $(ARCH_CFLAGS)
+LDFLAGS ?= -Wl,-z,relro,-z,now $(ARCH_LDFLAGS)
 
 SHARED := $(BUILD_DIR)/libsynapse-core.so.$(ABI_VERSION)
 STATIC := $(BUILD_DIR)/libsynapse-core.a
